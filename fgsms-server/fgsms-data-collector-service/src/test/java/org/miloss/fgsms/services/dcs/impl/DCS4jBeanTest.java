@@ -284,6 +284,42 @@ public class DCS4jBeanTest extends WebServiceBaseTests {
         return ok;
     }
 
+    @org.junit.Test
+    public void testAddMoreDataServiceHostRecords() throws Exception {
+        String host = "junit-" + UUID.randomUUID().toString();
+        List<AddDataRequestMsg> req = new ArrayList<AddDataRequestMsg>();
+        for (int i = 0; i < 3; i++) {
+            AddDataRequestMsg m = new AddDataRequestMsg();
+            m.setClassification(new SecurityWrapper());
+            m.setURI(url);
+            m.setServiceHost(host);
+            req.add(m);
+        }
+        DCS4jBean instance = new DCS4jBean(agentctx);
+        try {
+            AddDataResponseMsg result = instance.addMoreData(req);
+            assertEquals(DataResponseStatus.SUCCESS, result.getStatus());
+            Connection con = Utility.getConfigurationDBConnection();
+            try {
+                PreparedStatement com = con.prepareStatement("select records from servicehosts where hostname=?");
+                com.setString(1, host);
+                ResultSet rs = com.executeQuery();
+                assertTrue(rs.next());
+                assertEquals(9, rs.getLong(1));
+                rs.close();
+                com.close();
+                com = con.prepareStatement("delete from servicehosts where hostname=?");
+                com.setString(1, host);
+                com.execute();
+                com.close();
+            } finally {
+                con.close();
+            }
+        } finally {
+            RemoveTransactions(url);
+        }
+    }
+
     /**
      * Test of addMoreData method, of class DCS4jBean.
      */
