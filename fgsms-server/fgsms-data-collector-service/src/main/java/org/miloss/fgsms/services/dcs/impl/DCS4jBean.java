@@ -513,6 +513,7 @@ public class DCS4jBean implements DCS, org.miloss.fgsms.services.interfaces.data
         AddDataResponseMsg res = new AddDataResponseMsg();
         String tid = "";
         int recorded = 0;
+        try {
         for (int i = 0; i < req.size(); i++) {
             if (Utility.stringIsNullOrEmpty(req.get(i).getTransactionID())) {
                 tid = java.util.UUID.randomUUID().toString();
@@ -533,10 +534,12 @@ public class DCS4jBean implements DCS, org.miloss.fgsms.services.interfaces.data
                 recorded++;
             }
         }
-        DBUtils.safeClose(con);
-        if (recorded > 0) {
-            //same totals as one update of req.size() per recorded item, in one round trip
-            updateServiceHostStats(req.get(0).getServiceHost(), (long) req.size() * recorded);
+        } finally {
+            DBUtils.safeClose(con);
+            if (recorded > 0) {
+                //same totals as one update of req.size() per recorded item, in one round trip
+                updateServiceHostStats(req.get(0).getServiceHost(), (long) req.size() * recorded);
+            }
         }
 
         if (success) {
