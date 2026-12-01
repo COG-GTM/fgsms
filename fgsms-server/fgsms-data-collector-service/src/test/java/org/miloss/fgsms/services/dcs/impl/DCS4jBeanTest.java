@@ -285,6 +285,44 @@ public class DCS4jBeanTest extends WebServiceBaseTests {
     }
 
     @org.junit.Test
+    public void testAddMoreDataServiceHostRecordsPartialBatch() throws Exception {
+        String host = "junit-" + UUID.randomUUID().toString();
+        List<AddDataRequestMsg> req = new ArrayList<AddDataRequestMsg>();
+        AddDataRequestMsg m = new AddDataRequestMsg();
+        m.setClassification(new SecurityWrapper());
+        m.setURI(url);
+        m.setServiceHost(host);
+        req.add(m);
+        req.add(null);
+        DCS4jBean instance = new DCS4jBean(agentctx);
+        try {
+            try {
+                instance.addMoreData(req);
+                fail("expected the null item to abort the batch");
+            } catch (NullPointerException expected) {
+            }
+            Connection con = Utility.getConfigurationDBConnection();
+            try {
+                PreparedStatement com = con.prepareStatement("select records from servicehosts where hostname=?");
+                com.setString(1, host);
+                ResultSet rs = com.executeQuery();
+                assertTrue(rs.next());
+                assertEquals(2, rs.getLong(1));
+                rs.close();
+                com.close();
+                com = con.prepareStatement("delete from servicehosts where hostname=?");
+                com.setString(1, host);
+                com.execute();
+                com.close();
+            } finally {
+                con.close();
+            }
+        } finally {
+            RemoveTransactions(url);
+        }
+    }
+
+    @org.junit.Test
     public void testAddMoreDataServiceHostRecords() throws Exception {
         String host = "junit-" + UUID.randomUUID().toString();
         List<AddDataRequestMsg> req = new ArrayList<AddDataRequestMsg>();
