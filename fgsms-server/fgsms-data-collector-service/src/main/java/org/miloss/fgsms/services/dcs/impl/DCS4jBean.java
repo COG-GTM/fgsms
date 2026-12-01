@@ -512,6 +512,8 @@ public class DCS4jBean implements DCS, org.miloss.fgsms.services.interfaces.data
         }
         AddDataResponseMsg res = new AddDataResponseMsg();
         String tid = "";
+        int recorded = 0;
+        try {
         for (int i = 0; i < req.size(); i++) {
             if (Utility.stringIsNullOrEmpty(req.get(i).getTransactionID())) {
                 tid = java.util.UUID.randomUUID().toString();
@@ -529,10 +531,16 @@ public class DCS4jBean implements DCS, org.miloss.fgsms.services.interfaces.data
                 } catch (Exception ex) {
                     log.log(Level.ERROR, "error caught processing SLAs", ex);
                 }
-                updateServiceHostStats(req.get(0).getServiceHost(), req.size());
+                recorded++;
             }
         }
-        DBUtils.safeClose(con);
+        } finally {
+            DBUtils.safeClose(con);
+            if (recorded > 0) {
+                //same totals as one update of req.size() per recorded item, in one round trip
+                updateServiceHostStats(req.get(0).getServiceHost(), (long) req.size() * recorded);
+            }
+        }
 
         if (success) {
             successTX += req.size();
@@ -549,7 +557,7 @@ public class DCS4jBean implements DCS, org.miloss.fgsms.services.interfaces.data
         return res;
     }
 
-    private void updateServiceHostStats(String host, int count) {
+    private void updateServiceHostStats(String host, long count) {
         Connection config = Utility.getConfigurationDBConnection();
         PreparedStatement com = null;
         if (!hosts.containsKey(host)) {
@@ -571,9 +579,9 @@ public class DCS4jBean implements DCS, org.miloss.fgsms.services.interfaces.data
         try {
             com = config.prepareStatement("UPDATE servicehosts   SET records=records + ? WHERE hostname=?; "
                     + "UPDATE dcsservicehosts   SET  records=records + ? WHERE hostname=? ;  ");
-            com.setInt(1, count);
+            com.setLong(1, count);
             com.setString(2, host);
-            com.setInt(3, count);
+            com.setLong(3, count);
             com.setString(4, Utility.getHostName());
             com.execute();
 
